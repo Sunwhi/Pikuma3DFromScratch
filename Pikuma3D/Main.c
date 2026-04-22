@@ -1,60 +1,22 @@
 #include <stdio.h>
-//#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <SDL.h>
+#include "display.h"
+#include "vector.h"
 
-bool is_running;
+///////////////////////////////////////////////////////////////
+// Declare an array of vectors/points
+///////////////////////////////////////////////////////////////
+#define N_POINTS (9*9*9)
+vec3_t cube_points[N_POINTS]; // 9x9x9 cube
+vec2_t projected_points[N_POINTS];
 
-SDL_Window* window = NULL;
-SDL_Renderer* renderer = NULL;
+vec3_t camera_position = { .x = 0, .y = 0, .z = -4 };
 
-uint32_t* color_buffer = NULL;
-SDL_Texture* color_buffer_texture = NULL;
+float fov_factor = 480;
 
-int window_width = 800;
-int window_height = 600;
-
-bool initialize_window(void)
-{
-	if (SDL_Init(SDL_INIT_EVERYTHING) != 0)
-	{
-		fprintf(stderr, "Error initializing SDL\n");
-		return false;
-	}
-
-	// Use SDL to query what is the fullscreen max. width and height
-	SDL_DisplayMode display_mode;
-	SDL_GetCurrentDisplayMode(0, &display_mode);
-	window_width = display_mode.w;
-	window_height = display_mode.h;
-
-	// Create a SDL Window
-	window = SDL_CreateWindow(
-		NULL,
-		SDL_WINDOWPOS_CENTERED,
-		SDL_WINDOWPOS_CENTERED,
-		window_width,
-		window_height,
-		SDL_WINDOW_BORDERLESS
-	);
-	if (!window)
-	{
-		fprintf(stderr, "Error creating SDL window.\n");
-		return false;
-	}
-
-	// Create a SDL renderer
-	renderer = SDL_CreateRenderer(window, -1, 0);
-	if (!renderer)
-	{
-		fprintf(stderr, "Error creating SDL renderer.\n");
-		return false;
-	}
-
-	SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN);
-
-	return true;
-}
+bool is_running = false;
 
 void setup(void)
 {
@@ -69,6 +31,22 @@ void setup(void)
 		window_width,
 		window_height
 	);
+
+	int point_count = 0;
+
+	// Start loading my array of vectors
+	// From -1 to 1 (int this 9x9x9 cube)
+	for (float x = -1; x <= 1; x += 0.25)
+	{
+		for (float y = -1; y <= 1; y += 0.25)
+		{
+			for (float z = -1; z <= 1; z += 0.25)
+			{
+				vec3_t new_point = { .x = x, .y = y, .z = z };
+				cube_points[point_count++] = new_point;
+			}
+		}
+	}
 }
 
 void process_input(void)
@@ -88,80 +66,58 @@ void process_input(void)
 	}
 }
 
+///////////////////////////////////////////////////////////////////////
+// Function that receives a 3D vector and return a projected 2D points
+///////////////////////////////////////////////////////////////////////
+vec2_t project(vec3_t point)
+{
+	vec2_t projected_point = {
+		.x = (fov_factor * point.x) / point.z,
+		.y = (fov_factor * point.y) / point.z
+	};
+	return projected_point;
+}
+
 void update(void)
 {
-
-}
-
-void render_color_buffer(void)
-{
-	SDL_UpdateTexture(
-		color_buffer_texture,
-		NULL,
-		color_buffer,
-		(int)(window_width * sizeof(uint32_t))
-	);
-	SDL_RenderCopy(renderer, color_buffer_texture, NULL, NULL);
-}
-
-void clear_color_buffer(uint32_t color)
-{
-	for (int y = 0; y < window_height; y++)
+	for (int i = 0; i < N_POINTS; i++)
 	{
-		for (int x = 0; x < window_width; x++)
-		{
-			color_buffer[(window_width) * y + x] = color;
-		}
-	}
-}
+		vec3_t point = cube_points[i];
 
-void draw_grid(void)
-{
-	uint32_t grid_color = 0xFF333333;
+		// Move the points away from the camera
+		point.z -= camera_position.z;
 
-	for (int y = 0; y < window_height; y += 10)
-	{
-		for (int x = 0; x < window_width; x += 10)
-		{
-			color_buffer[window_width * y + x] = grid_color;
-		}
-	}
-}
+		// Project the current point
+		vec2_t projected_point = project(point);
 
-void draw_rect(int x, int y, int width, int height, uint32_t color)
-{
-	for (int j = 0; j < height; j++)
-	{
-		for (int i = 0; i < width; i++)
-		{
-			int current_x = i + x;
-			int current_y = j + y;
-
-			color_buffer[window_width * current_y + current_x] = color;
-		}
+		// Save the projeted 2D vector
+		projected_points[i] = projected_point;
 	}
 }
 
 void render(void)
 {
-	SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-	SDL_RenderClear(renderer);
-
 	draw_grid();
-	draw_rect(100, 100, 500, 300, 0xFFFFFFFF);
+
+	// Loop all projected points and render them
+	for (int i = 0; i < N_POINTS; i++)
+	{
+		vec2_t projected_point = projected_points[i];
+		draw_rect(
+			projected_point.x + window_width / 2,
+			projected_point.y + window_height / 2,
+			4,
+			4,
+			0xFFFFFF00
+		);
+	}
+
+	//draw_rect(0, 10, 4, 4, 0xFFFFFF00);
 
 	render_color_buffer();
 	clear_color_buffer(0xFF000000);
 
 	SDL_RenderPresent(renderer);
-}
-
-void destroy_window(void)
-{
-	free(color_buffer);
-	SDL_DestroyRenderer(renderer);
-	SDL_DestroyWindow(window);
-	SDL_QUIT;
 }
 
 int main(int argc, char* args[])
