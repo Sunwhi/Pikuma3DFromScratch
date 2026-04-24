@@ -19,6 +19,8 @@ float fov_factor = 480;
 
 bool is_running = false;
 
+int previous_frame_time = 0;
+
 void setup(void)
 {
 	// Allocate the required memory in bytes to hold the color buffer
@@ -81,6 +83,16 @@ vec2_t project(vec3_t point)
 
 void update(void)
 {
+	// Wait some time until the reach the target frame time in milliseconds
+	int time_to_wait = FRAME_TARGET_TIME - (SDL_GetTicks() - previous_frame_time);
+
+	// Only delay excution if we are running too fast
+	if (time_to_wait > 0 && time_to_wait <= FRAME_TARGET_TIME)
+	{
+		SDL_Delay(time_to_wait);
+	}
+	previous_frame_time = SDL_GetTicks();
+
 	if (cube_rotation.y > 360)  cube_rotation.y = 0;
 	cube_rotation.x += 0.01;
 	cube_rotation.y += 0.01;
