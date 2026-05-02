@@ -1,8 +1,16 @@
 #include "mesh.h"
+#include "array.h"+
 
 // TODO: Create implementation for mesh.h functions
 
-vec3_t mesh_vertices[N_MESH_VERTICES] =
+mesh_t mesh =
+{
+	.vertices = NULL,
+	.faces = NULL,
+	.rotation = {0,0,0}
+};
+
+vec3_t cube_vertices[N_CUBE_VERTICES] =
 {
 	{-1,-1,-1}, //1
 	{-1, 1,-1}, //2
@@ -14,7 +22,7 @@ vec3_t mesh_vertices[N_MESH_VERTICES] =
 	{-1,-1, 1}, //8 
 };
 
-face_t mesh_faces[N_MESH_FACES] =
+face_t cube_faces[N_CUBE_FACES] =
 {
 	// front
 	{1, 2, 3},
@@ -35,3 +43,17 @@ face_t mesh_faces[N_MESH_FACES] =
 	{6, 8, 1},
 	{6, 1, 4}
 };
+
+void load_cube_mesh_data(void)
+{
+	// load vertices of cube to mesh
+	for (int i = 0; i < N_CUBE_VERTICES; i++)
+	{
+		array_push(mesh.vertices, cube_vertices[i]);
+	}
+	// load faces of cube to mesh
+	for (int i = 0; i < N_CUBE_FACES; i++)
+	{
+		array_push(mesh.faces, cube_faces[i]);
+	}
+}
