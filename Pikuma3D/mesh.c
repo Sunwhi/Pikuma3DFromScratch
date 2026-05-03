@@ -1,5 +1,5 @@
 #include "mesh.h"
-#include "array.h"+
+#include "array.h"
 
 // TODO: Create implementation for mesh.h functions
 
@@ -55,5 +55,36 @@ void load_cube_mesh_data(void)
 	for (int i = 0; i < N_CUBE_FACES; i++)
 	{
 		array_push(mesh.faces, cube_faces[i]);
+	}
+}
+
+void load_obj_file_data(char* filename)
+{
+	// TODO:
+	// Read the contents of the .obj file
+	// and load the vertices and faces in
+	// our mesh.vertices and mesh.faces
+	FILE* file;
+	fopen_s(&file, filename, "r");
+	//if (file == NULL) assert(NULL);
+
+	char line[1024];
+	while (fgets(line, sizeof(line), file))
+	{
+		int line_idx = 0;
+		if (line[0] == 'v' && line[1] == ' ')
+		{
+			float a, b, c;
+			sscanf_s(line, "v %f %f %f", &a, &b, &c);
+			vec3_t vertex = { a,b,c };
+			array_push(mesh.vertices, vertex);
+		}
+		if (line[0] == 'f')
+		{
+			float a, b, c;
+			sscanf_s(line, "f %f/%*f/%*f %f/%*f/%*f %f/%*f/%*f", &a, &b, &c);
+			face_t face = { a,b,c };
+			array_push(mesh.faces, face);
+		}
 	}
 }
