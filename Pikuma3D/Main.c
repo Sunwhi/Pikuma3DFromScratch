@@ -7,16 +7,23 @@
 #include "vector.h"
 #include "mesh.h"
 
+/////////////////////////////////////////////////////////////
+// Array of triangles that should be rendered frame by frame
+/////////////////////////////////////////////////////////////
 triangle_t* triangles_to_render = NULL;
 
-vec3_t camera_position = { .x = 0, .y = 0, .z = -4 };
-
+/////////////////////////////////////////////////////////////
+// Global variables for execution status and game loop
+/////////////////////////////////////////////////////////////
+vec3_t camera_position = { 0 ,0, 0 };
+int previous_frame_time = 0;
 float fov_factor = 480;
-
 bool is_running = false;
 
-int previous_frame_time = 0;
 
+////////////////////////////////////////////////////////////////
+// Setup function to initialize variables and game objects
+////////////////////////////////////////////////////////////////
 void setup(void)
 {
 	// Allocate the required memory in bytes to hold the color buffer
@@ -32,8 +39,8 @@ void setup(void)
 	);
 
 	// Loads the cube values in the mesh data structure
-	//load_cube_mesh_data();
-	load_obj_file_data("./assets/cuboid.obj");
+	load_cube_mesh_data();
+	//load_obj_file_data("./assets/cuboid.obj");
 }
 
 void process_input(void)
@@ -49,6 +56,29 @@ void process_input(void)
 	case SDL_KEYDOWN:
 		if (event.key.keysym.sym == SDLK_ESCAPE)
 			is_running = false;
+
+		switch (event.key.keysym.sym)
+		{
+		case SDLK_1:
+			render_method = RENDER_WIRE_VERTEX;
+			break;
+		case SDLK_2:
+			render_method = RENDER_WIRE;
+			break;
+		case SDLK_3:
+			render_method = RENDER_FILL_TRIANGLE;
+			break;
+		case SDLK_4:
+			render_method = RENDER_FILL_TRIANGLE_WIRE;
+			break;
+		case SDLK_c:
+			cull_method = CULL_BACKFACE;
+			break;
+		case SDLK_d:
+			cull_method = CULL_NONE;
+			break;
+		}
+
 		break;
 	}
 }
@@ -65,6 +95,45 @@ vec2_t project(vec3_t point)
 	return projected_point;
 }
 
+// 내림차순 quick sort
+void swap_triangles(triangle_t* a, triangle_t* b)
+{
+	triangle_t temp = *a;
+	*a = *b;
+	*b = temp;
+}
+int partition(triangle_t* arr_triangles, int start, int end)
+{
+	int pivot_idx = start;
+	float pivot_value = arr_triangles[pivot_idx].avg_depth;
+
+	int left = start + 1;
+	int right = end;
+
+	while (left <= right)
+	{
+		while (left <= right && arr_triangles[left].avg_depth >= pivot_value) ++left;
+		while (left <= right && arr_triangles[right].avg_depth < pivot_value) --right;
+
+		if (left < right)
+		{
+			swap_triangles(&arr_triangles[left], &arr_triangles[right]);
+		}
+	}
+	swap_triangles(&arr_triangles[pivot_idx], &arr_triangles[left - 1]);
+
+	return left - 1;
+}
+void quick_sort(triangle_t* arr_triangles, int start, int end)
+{
+	if (start < end)
+	{
+		int p = partition(arr_triangles, start, end);
+
+		quick_sort(arr_triangles, start, p - 1);
+		quick_sort(arr_triangles, p + 1, end);
+	}
+}
 
 void update(void)
 {
@@ -100,7 +169,11 @@ void update(void)
 		face_vertices[1] = mesh.vertices[mesh_face.b - 1];
 		face_vertices[2] = mesh.vertices[mesh_face.c - 1];
 
-		triangle_t projected_triangle;
+
+		//////////////////////////////
+		// vertex transformation
+		//////////////////////////////
+		vec3_t transformed_vertices[3];
 
 		// Loop all three vertices of this current face and apply transformations
 		for (int j = 0; j < 3; j++)
@@ -112,23 +185,84 @@ void update(void)
 			transformed_vertex = vec3_rotate_z(transformed_vertex, mesh.rotation.z);
 
 			// Translate the vertex away from the camera
-			transformed_vertex.z -= camera_position.z;
+			transformed_vertex.z += 5;
+
+			transformed_vertices[j] = transformed_vertex;
+		}
 
 
+		///////////////////////////
+		// Check Backface Culling
+		///////////////////////////
+		if (cull_method == CULL_BACKFACE)
+		{
+			vec3_t vector_a = transformed_vertices[0]; /*  A  */
+			vec3_t vector_b = transformed_vertices[1]; /* / \  */
+			vec3_t vector_c = transformed_vertices[2]; /*C---B */
+
+			// Get the vector subtraction of B-A and C-A
+			vec3_t vector_ab = vec3_sub(vector_b, vector_a);
+			vec3_t vector_ac = vec3_sub(vector_c, vector_a);
+			vec3_normalize(&vector_ab);
+			vec3_normalize(&vector_ac);
+
+
+			// Compoute the face normal (using cross product to find perpendicular)
+			vec3_t normal = vec3_cross(vector_ab, vector_ac);
+
+			// Noramalize the face normal vector
+			vec3_normalize(&normal);
+
+			// Find the vector between a point in a triangle and the camera origin
+			vec3_t camera_ray = vec3_sub(camera_position, vector_a);
+
+			// Calculate how aligned the camera ray is with the face normal (using dot product)
+			float dot_normal_camera = vec3_dot(normal, camera_ray);
+
+
+			// Bypass the triangles that are looking away from the camera
+			if (dot_normal_camera < 0) continue;
+		}
+
+
+
+		/////////////////////////////
+		// Projection
+		/////////////////////////////
+		vec2_t projected_points[3];
+		// Loop all three verices to perform projection
+		for (int j = 0; j < 3; j++)
+		{
 			// Project the current vertex
-			vec2_t projected_point = project(transformed_vertex);
+			projected_points[j] = project(transformed_vertices[j]);
 
 			// Scale and translate the projected points to the middle of the screen
-			projected_point.x += window_width / 2;
-			projected_point.y += window_height / 2;
+			projected_points[j].x += window_width / 2;
+			projected_points[j].y += window_height / 2;
 
-			projected_triangle.points[j] = projected_point;
 		}
+
+		// Calculate the average depth for each face based on the vertices after transformation
+		float avg_depth = (transformed_vertices[0].z + transformed_vertices[1].z + transformed_vertices[2].z) / 3.0f;
+
+		triangle_t projected_triangle =
+		{
+			.points[0] = projected_points[0],
+			.points[1] = projected_points[1],
+			.points[2] = projected_points[2],
+			.color = mesh_face.color,
+			.avg_depth = avg_depth
+		};
 
 		// Save the projected triangle in the array of triangle to render
 		array_push(triangles_to_render, projected_triangle);
 	}
+		
+	// TODO: Sort the triangles to render by their avg_depth
+	int len = array_length(triangles_to_render);
+	quick_sort(triangles_to_render, 0, len - 1);
 }
+
 
 void render(void)
 {
@@ -140,25 +274,42 @@ void render(void)
 	{
 		triangle_t triangle = triangles_to_render[i];
 
-		for (int j = 0; j < 3; j++)
+		if (render_method == RENDER_WIRE_VERTEX)
 		{
-			vec2_t triangle_point = triangle.points[j];
-			draw_rect(
-				triangle_point.x,
-				triangle_point.y,
-				4,
-				4,
-				0xFFFFFF00
+			for (int j = 0; j < 3; j++)
+			{
+				vec2_t triangle_point = triangle.points[j];
+				draw_rect(
+					triangle_point.x - 3,
+					triangle_point.y - 3,
+					6,
+					6,
+					0xFFFF0000
+				);
+			}
+		}
+
+		if (render_method == RENDER_FILL_TRIANGLE || render_method == RENDER_FILL_TRIANGLE_WIRE)
+		{
+			draw_filled_triangle(
+				triangle.points[0].x, triangle.points[0].y,
+				triangle.points[1].x, triangle.points[1].y,
+				triangle.points[2].x, triangle.points[2].y,
+				triangle.color
 			);
 		}
 
-		draw_triangle(
-			triangle.points[0].x, triangle.points[0].y,
-			triangle.points[1].x, triangle.points[1].y,
-			triangle.points[2].x, triangle.points[2].y,
-			0xFFFF00FF
-		);
+		if (render_method == RENDER_FILL_TRIANGLE_WIRE || render_method == RENDER_WIRE || render_method == RENDER_WIRE_VERTEX)
+		{
+			draw_triangle(
+				triangle.points[0].x, triangle.points[0].y,
+				triangle.points[1].x, triangle.points[1].y,
+				triangle.points[2].x, triangle.points[2].y,
+				0xFFFFFFFF
+			);
+		}
 	}
+
 
 	// Clear the array of triangles to render every frame loop
 	array_free(triangles_to_render);

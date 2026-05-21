@@ -1,5 +1,6 @@
 #pragma once
 #include "vector.h"
+#include "stdint.h"
 
 // 3 index of face composing triangle
 typedef struct
@@ -7,10 +8,15 @@ typedef struct
 	int a;
 	int b;
 	int c;
+	uint32_t color;
 } face_t;
 
-// 3 vertices composing triangle 
+// 3 vertices composing triangle. Projected
 typedef struct
 {
 	vec2_t points[3];
+	uint32_t color;
+	float avg_depth;
 } triangle_t;
+
+void draw_filled_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color);
