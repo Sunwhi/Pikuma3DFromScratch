@@ -27,23 +27,23 @@ vec3_t cube_vertices[N_CUBE_VERTICES] =
 face_t cube_faces[N_CUBE_FACES] =
 {
 	// front
-	{1, 2, 3, .color = 0xFFFF0000},
-	{1, 3, 4, .color = 0xFFFF0000},
+	{1, 2, 3, .color = 0xFFFFFFFF},
+	{1, 3, 4, .color = 0xFFFFFFFF},
 	// right
-	{4, 3, 5, .color = 0xFF00FF00},
-	{4, 5, 6, .color = 0xFF00FF00},
+	{4, 3, 5, .color = 0xFFFFFFFF},
+	{4, 5, 6, .color = 0xFFFFFFFF},
 	// back
-	{6, 5, 7, .color = 0xFF0000FF},
-	{6, 7, 8, .color = 0xFF0000FF},
+	{6, 5, 7, .color = 0xFFFFFFFF},
+	{6, 7, 8, .color = 0xFFFFFFFF},
 	// left
-	{8, 7, 2, .color = 0xFFFFFF00},
-	{8, 2, 1, .color = 0xFFFFFF00},
+	{8, 7, 2, .color = 0xFFFFFFFF},
+	{8, 2, 1, .color = 0xFFFFFFFF},
 	// top
-	{2, 7, 5, .color = 0xFFFF00FF},
-	{2, 5, 3, .color = 0xFFFF00FF},
+	{2, 7, 5, .color = 0xFFFFFFFF},
+	{2, 5, 3, .color = 0xFFFFFFFF},
 	// bottom
-	{6, 8, 1, .color = 0xFF0000FF},
-	{6, 1, 4, .color = 0xFF0000FF}
+	{6, 8, 1, .color = 0xFFFFFFFF},
+	{6, 1, 4, .color = 0xFFFFFFFF}
 };
 
 void load_cube_mesh_data(void)
@@ -85,7 +85,7 @@ void load_obj_file_data(char* filename)
 		{
 			float a, b, c;
 			sscanf_s(line, "f %f/%*f/%*f %f/%*f/%*f %f/%*f/%*f", &a, &b, &c);
-			face_t face = { a,b,c };
+			face_t face = { a,b,c,0xFFFFFFFF};
 			array_push(mesh.faces, face);
 		}
 	}
