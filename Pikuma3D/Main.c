@@ -164,9 +164,9 @@ void update(void)
 	triangles_to_render = NULL;
 
 	// Change the mesh scale/rotation values per animation frame
-	mesh.rotation.x += 0.02;
-	mesh.rotation.y += 0.02;
-	mesh.rotation.z += 0.02;
+	//mesh.rotation.x += 0.02;
+	//mesh.rotation.y += 0.02;
+	//mesh.rotation.z += 0.02;
 	//mesh.scale.x += 0.002;
 	//mesh.scale.y += 0.001;
 	//mesh.translation.x += 0.01;
@@ -352,7 +352,7 @@ void render(void)
 				triangle.points[0].x, triangle.points[0].y, triangle.texcoords[0].u, triangle.texcoords[0].v,
 				triangle.points[1].x, triangle.points[1].y, triangle.texcoords[1].u, triangle.texcoords[1].v,
 				triangle.points[2].x, triangle.points[2].y, triangle.texcoords[2].u, triangle.texcoords[2].v,
-				triangle.color
+				mesh_texture
 			);
 		}
 
