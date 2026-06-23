@@ -68,12 +68,14 @@ void load_obj_file_data(char* filename)
 	// our mesh.vertices and mesh.faces
 	FILE* file;
 	fopen_s(&file, filename, "r");
-	//if (file == NULL) assert(NULL);
 
 	char line[1024];
+	tex2_t* texcoords = NULL;
+
 	while (fgets(line, sizeof(line), file))
 	{
 		int line_idx = 0;
+		// Vertex information
 		if (line[0] == 'v' && line[1] == ' ')
 		{
 			float a, b, c;
@@ -81,12 +83,36 @@ void load_obj_file_data(char* filename)
 			vec3_t vertex = { a,b,c };
 			array_push(mesh.vertices, vertex);
 		}
-		if (line[0] == 'f')
+		// Texture coordinate information
+		if (line[0] == 'v' && line[1] == 't')
 		{
-			float a, b, c;
-			sscanf_s(line, "f %f/%*f/%*f %f/%*f/%*f %f/%*f/%*f", &a, &b, &c);
-			face_t face = { a,b,c,0xFFFFFFFF};
+			tex2_t texcoord;
+			sscanf_s(line, "vt %f %f", &texcoord.u, &texcoord.v);
+			array_push(texcoords, texcoord);
+		}
+		// Face information
+		if (strncmp(line, "f ", 2) == 0)
+		{
+			int vertex_indices[3];
+			int texture_indices[3];
+			int normal_indices[3];
+			sscanf_s(
+				line, "f %d/%d/%d %d/%d/%d %d/%d/%d", 
+				&vertex_indices[0], &texture_indices[0], &normal_indices[0],
+				&vertex_indices[1], &texture_indices[1], &normal_indices[1], 
+				&vertex_indices[2], &texture_indices[2], &normal_indices[2]
+				);
+			face_t face = {
+				.a = vertex_indices[0] - 1,
+				.b = vertex_indices[1] - 1,
+				.c = vertex_indices[2] - 1,
+				.a_uv = texcoords[texture_indices[0] - 1],
+				.b_uv = texcoords[texture_indices[1] - 1],
+				.c_uv = texcoords[texture_indices[2] - 1],
+				.color = 0xFFFFFFFF
+			};
 			array_push(mesh.faces, face);
 		}
 	}
+	array_free(texcoords);
 }

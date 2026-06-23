@@ -9,6 +9,8 @@
 #include "matrix.h"
 #include "light.h"
 #include "texture.h"
+#include "upng.h"
+#include <windows.h>
 
 /////////////////////////////////////////////////////////////
 // Array of triangles that should be rendered frame by frame
@@ -36,7 +38,7 @@ void setup(void)
 	// Creating a SDL texture that is used to display the color buffer
 	color_buffer_texture = SDL_CreateTexture(
 		renderer,
-		SDL_PIXELFORMAT_ARGB8888,
+		SDL_PIXELFORMAT_RGBA32,
 		SDL_TEXTUREACCESS_STREAMING,
 		window_width,
 		window_height
@@ -50,16 +52,19 @@ void setup(void)
 	proj_matrix = mat4_make_perspective(fov, aspect, znear, zfar);
 
 	// Manually load the hardcoded texture data from the static array
-	mesh_texture = (uint32_t*)REDBRICK_TEXTURE;
-	texture_width = 64;
-	texture_height = 64;
-
+	//mesh_texture = (uint32_t*)REDBRICK_TEXTURE;
+	//texture_width = 64;
+	//texture_height = 64;
+	 
 	// Loads the cube values in the mesh data structure
-	load_cube_mesh_data();
-	//load_obj_file_data("./assets/f22.obj");
+	//load_cube_mesh_data();
+	load_obj_file_data("./assets/cuboid.obj");
+
+	// Load the texture information from an external PNG file
+	load_png_texture_data("./assets/cube.png");
 }
 
-void process_input(void)
+void process_input(void) 
 {
 	SDL_Event event;
 	SDL_PollEvent(&event);
@@ -149,7 +154,10 @@ void quick_sort(triangle_t* arr_triangles, int start, int end)
 void update(void)
 {
 	// Wait some time until the reach the target frame time in milliseconds
-	int time_to_wait = FRAME_TARGET_TIME - (SDL_GetTicks() - previous_frame_time);
+	double time_to_wait = FRAME_TARGET_TIME - (SDL_GetTicks() - previous_frame_time);
+	char debug_msg[256];
+	sprintf_s(debug_msg, sizeof(debug_msg), "현재 에러 코드: %lf\n", time_to_wait);
+	OutputDebugStringA(debug_msg);
 
 	// Only delay excution if we are running too fast
 	if (time_to_wait > 0 && time_to_wait <= FRAME_TARGET_TIME)
@@ -164,9 +172,9 @@ void update(void)
 	triangles_to_render = NULL;
 
 	// Change the mesh scale/rotation values per animation frame
-	//mesh.rotation.x += 0.02;
+	mesh.rotation.x += 0.02;
 	mesh.rotation.y += 0.02;
-	//mesh.rotation.z += 0.02;
+	mesh.rotation.z += 0.02;
 	//mesh.scale.x += 0.002;
 	//mesh.scale.y += 0.001;
 	//mesh.translation.x += 0.01;
@@ -187,9 +195,9 @@ void update(void)
 		face_t mesh_face = mesh.faces[i];
 
 		vec3_t face_vertices[3];
-		face_vertices[0] = mesh.vertices[mesh_face.a - 1];
-		face_vertices[1] = mesh.vertices[mesh_face.b - 1];
-		face_vertices[2] = mesh.vertices[mesh_face.c - 1];
+		face_vertices[0] = mesh.vertices[mesh_face.a];
+		face_vertices[1] = mesh.vertices[mesh_face.b];
+		face_vertices[2] = mesh.vertices[mesh_face.c];
 
 
 		//////////////////////////////
@@ -281,11 +289,16 @@ void update(void)
 		// Calculate the average depth for each face based on the vertices after transformation
 		float avg_depth = (transformed_vertices[0].z + transformed_vertices[1].z + transformed_vertices[2].z) / 3.0f;
 
+
+		/////////////////
+		// Light
+		/////////////////
 		// Calculate the shade intensity based on how aligned is the face normal and the opposite of the light direction
 		float light_intensity_factor = -vec3_dot(normal, light.direction);
 
 		// Calculate the triangle color based on the light angle
 		uint32_t triangle_color = light_apply_intensity(mesh_face.color, light_intensity_factor);
+
 
 		triangle_t projected_triangle =
 		{
@@ -386,6 +399,7 @@ void render(void)
 void free_resources(void)
 {
 	free(color_buffer);
+	upng_free(png_texture);
 	array_free(mesh.vertices);
 	array_free(mesh.faces);
 }
