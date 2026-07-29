@@ -87,7 +87,7 @@ void draw_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t colo
 //          /     \
 //         /       \
 //        /         \
-//   (x1,y1)------(Mx,My)
+//   (x1,y1)---------\
 //       \_           \
 //          \_         \
 //             \_       \
@@ -99,46 +99,101 @@ void draw_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t colo
 //                         (x2,y2)
 //
 ///////////////////////////////////////////////////////////////////////////////
-void draw_filled_triangle(int x0, int y0, int x1, int y1, int x2, int y2, uint32_t color)
+void draw_filled_triangle(int x0, int y0, float z0, float w0, int x1, int y1, float z1, float w1, int x2, int y2, float z2, float w2, uint32_t color)
 {
-	// We need to sort the vertices by y-coordinate ascending (y0 < y1 < y2)
+	// We need to sort the vertices by y-coordinate ascending(y0 < y1 < y2)
 	if (y0 > y1)
 	{
 		int_swap(&y0, &y1);
 		int_swap(&x0, &x1);
+		float_swap(&z0, &z1);
+		float_swap(&w0, &w1);
 	}
 	if (y1 > y2)
 	{
 		int_swap(&y2, &y1);
 		int_swap(&x2, &x1);
+		float_swap(&z2, &z1);
+		float_swap(&w2, &w1);
 	}
 	if (y0 > y1)
 	{
 		int_swap(&y0, &y1);
 		int_swap(&x0, &x1);
+		float_swap(&z0, &z1);
+		float_swap(&w0, &w1);
 	}
 
-	if (y1 == y2)
-	{
-		// We can simply draw the flat-bottom triangle
-		fill_flat_bottom_triangle(x0, y0, x1, y1, x2, y2, color);
-	}
-	else if (y0 == y1)
-	{
-		// We can simply draw the flat-top triangle
-		fill_flat_top_triangle(x0, y0, x1, y1, x2, y2, color);
-	}
-	else
-	{
-		// Calculate the new vertex (Mx, My) using triangle similarity
-		int My = y1;
-		int Mx = ((float)((x2 - x0) * (y1 - y0)) / (float)(y2 - y0)) + x0;
 
-		// TODO: Draw flat-bottom triangle
-		fill_flat_bottom_triangle(x0, y0, x1, y1, Mx, My, color);
+	vec2_t a = { x0, y0 };
+	vec2_t b = { x1, y1 };
+	vec2_t c = { x2, y2 };
 
-		// TODO: Draw flat-top triangle
-		fill_flat_top_triangle(x1, y1, Mx, My, x2, y2, color);
+	///////////////////////////////////////////////////////
+	// Render the upper part of the triangle (flat-bottom)
+	///////////////////////////////////////////////////////
+	float inv_slope_1 = 0;
+	float inv_slope_2 = 0;
+
+	if (y1 - y0 != 0) inv_slope_1 = (float)(x1 - x0) / abs(y1 - y0);
+	if (y2 - y0 != 0) inv_slope_2 = (float)(x2 - x0) / abs(y2 - y0);
+
+	if (y1 != y0)
+	{
+		for (int y = y0; y <= y1; y++)
+		{
+			int x_start = x1 + (y - y1) * inv_slope_1;
+			int x_end = x0 + (y - y0) * inv_slope_2;
+
+			if (x_end < x_start) {
+				int_swap(&x_start, &x_end); // swap if x_start is to the right of x_end
+			}
+
+			for (int x = x_start; x <= x_end; x++)
+			{
+				vec2_t p = { x,y };
+
+				vec3_t weights = barycentric_weights(a, b, c, p);
+				float alpha = weights.x;
+				float beta = weights.y;
+				float gamma = weights.z;
+
+				float interpolated_reciprocal_w = (1 / w0) * alpha + (1 / w1) * beta + (1 / w2) * gamma;
+				interpolated_reciprocal_w = 1.0 - interpolated_reciprocal_w;
+				if (interpolated_reciprocal_w < z_buffer[y * window_width + x])
+				{
+					z_buffer[y * window_width + x] = interpolated_reciprocal_w;
+					draw_pixel(x, y, color);
+				}
+			}
+		}
+	}
+
+	///////////////////////////////////////////////////////
+	// Render the bottom part of the triangle (flat-top)
+	///////////////////////////////////////////////////////
+	inv_slope_1 = 0;
+	inv_slope_2 = 0;
+
+	if (y2 - y1 != 0) inv_slope_1 = (float)(x2 - x1) / abs(y2 - y1);
+	if (y2 - y0 != 0) inv_slope_2 = (float)(x2 - x0) / abs(y2 - y0);
+
+	if (y2 != y1)
+	{
+		for (int y = y1; y <= y2; y++)
+		{
+			int x_start = x1 + (y - y1) * inv_slope_1;
+			int x_end = x0 + (y - y0) * inv_slope_2;
+
+			if (x_end < x_start) {
+				int_swap(&x_start, &x_end); // swap if x_start is to the right of x_end
+			}
+
+			for (int x = x_start; x <= x_end; x++)
+			{
+				draw_texel(x, y, texture, point_a, point_b, point_c, a_uv, b_uv, c_uv);
+			}
+		}
 	}
 }
 
