@@ -15,7 +15,9 @@
 /////////////////////////////////////////////////////////////
 // Array of triangles that should be rendered frame by frame
 /////////////////////////////////////////////////////////////
-triangle_t* triangles_to_render = NULL;
+#define MAX_TRIANGLES_PER_MESH 10000
+triangle_t triangles_to_render[MAX_TRIANGLES_PER_MESH];
+int num_triangles_to_render = 0;
 
 /////////////////////////////////////////////////////////////
 // Global variables for execution status and game loop
@@ -59,10 +61,10 @@ void setup(void)
 	 
 	// Loads the cube values in the mesh data structure
 	//load_cube_mesh_data();
-	load_obj_file_data("./assets/f117.obj");
+	load_obj_file_data("./assets/drone.obj");
 
 	// Load the texture information from an external PNG file
-	load_png_texture_data("./assets/f117.png");
+	load_png_texture_data("./assets/drone.png");
 }
 
 void process_input(void) 
@@ -112,45 +114,45 @@ void process_input(void)
 }
 
 
-// 내림차순 quick sort
-void swap_triangles(triangle_t* a, triangle_t* b)
-{
-	triangle_t temp = *a;
-	*a = *b;
-	*b = temp;
-}
-int partition(triangle_t* arr_triangles, int start, int end)
-{
-	int pivot_idx = start;
-	float pivot_value = arr_triangles[pivot_idx].avg_depth;
-
-	int left = start + 1;
-	int right = end;
-
-	while (left <= right)
-	{
-		while (left <= right && arr_triangles[left].avg_depth >= pivot_value) ++left;
-		while (left <= right && arr_triangles[right].avg_depth < pivot_value) --right;
-
-		if (left < right)
-		{
-			swap_triangles(&arr_triangles[left], &arr_triangles[right]);
-		}
-	}
-	swap_triangles(&arr_triangles[pivot_idx], &arr_triangles[left - 1]);
-
-	return left - 1;
-}
-void quick_sort(triangle_t* arr_triangles, int start, int end)
-{
-	if (start < end)
-	{
-		int p = partition(arr_triangles, start, end);
-
-		quick_sort(arr_triangles, start, p - 1);
-		quick_sort(arr_triangles, p + 1, end);
-	}
-}
+//// 내림차순 quick sort
+//void swap_triangles(triangle_t* a, triangle_t* b)
+//{
+//	triangle_t temp = *a;
+//	*a = *b;
+//	*b = temp;
+//}
+//int partition(triangle_t* arr_triangles, int start, int end)
+//{
+//	int pivot_idx = start;
+//	float pivot_value = arr_triangles[pivot_idx].avg_depth;
+//
+//	int left = start + 1;
+//	int right = end;
+//
+//	while (left <= right)
+//	{
+//		while (left <= right && arr_triangles[left].avg_depth >= pivot_value) ++left;
+//		while (left <= right && arr_triangles[right].avg_depth < pivot_value) --right;
+//
+//		if (left < right)
+//		{
+//			swap_triangles(&arr_triangles[left], &arr_triangles[right]);
+//		}
+//	}
+//	swap_triangles(&arr_triangles[pivot_idx], &arr_triangles[left - 1]);
+//
+//	return left - 1;
+//}
+//void quick_sort(triangle_t* arr_triangles, int start, int end)
+//{
+//	if (start < end)
+//	{
+//		int p = partition(arr_triangles, start, end);
+//
+//		quick_sort(arr_triangles, start, p - 1);
+//		quick_sort(arr_triangles, p + 1, end);
+//	}
+//}
 
 void update(void)
 {
@@ -168,9 +170,8 @@ void update(void)
 	previous_frame_time = SDL_GetTicks();
 
 
-
 	// Initialize the array of triangles to render
-	triangles_to_render = NULL;
+	num_triangles_to_render = 0;
 
 	// Change the mesh scale/rotation values per animation frame
 	mesh.rotation.x += 0.03;
@@ -187,6 +188,8 @@ void update(void)
 	mat4_t rotation_matrix_x = mat4_make_rotation_x(mesh.rotation.x);
 	mat4_t rotation_matrix_y = mat4_make_rotation_y(mesh.rotation.y);
 	mat4_t rotation_matrix_z = mat4_make_rotation_z(mesh.rotation.z);
+
+
 
 	// Loop all triangle faces of our mesh
 	int number_faces = array_length(mesh.faces);
@@ -243,8 +246,7 @@ void update(void)
 	    vec3_normalize(&vector_ab);
 	    vec3_normalize(&vector_ac);
 	    
-	    
-	    // Compoute the face normal (using cross product to find perpendicular)
+	    // Compute the face normal (using cross product to find perpendicular)
 	    vec3_t normal = vec3_cross(vector_ab, vector_ac);
 	    
 	    // Noramalize the face normal vector
@@ -314,7 +316,11 @@ void update(void)
 		};
 
 		// Save the projected triangle in the array of triangle to render
-		array_push(triangles_to_render, projected_triangle);
+		if (num_triangles_to_render < MAX_TRIANGLES_PER_MESH)
+		{
+			triangles_to_render[num_triangles_to_render] = projected_triangle;
+			num_triangles_to_render++;
+		}
 	}
 }
 
@@ -325,7 +331,7 @@ void render(void)
 
 	int number_triangles = array_length(triangles_to_render);
 	// Loop all projected points and render them
-	for (int i = 0; i < number_triangles; i++)
+	for (int i = 0; i < num_triangles_to_render; i++)
 	{
 		triangle_t triangle = triangles_to_render[i];
 
@@ -374,10 +380,6 @@ void render(void)
 			);
 		}
 	}
-
-
-	// Clear the array of triangles to render every frame loop
-	array_free(triangles_to_render);
 
 	render_color_buffer();
 	clear_color_buffer(0xFF000000);

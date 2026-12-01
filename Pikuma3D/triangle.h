@@ -35,6 +35,7 @@ void draw_textured_triangle(
 	int x2, int y2, float z2, float w2, float u2, float v2,
 	uint32_t* texture
 );
+void draw_triangle_pixel(int x, int y, uint32_t color, vec4_t point_a, vec4_t point_b, vec4_t point_c);
 void draw_texel(
 	int x, int y, uint32_t* texture,
 	vec2_t point_a, vec2_t point_b, vec2_t point_c,

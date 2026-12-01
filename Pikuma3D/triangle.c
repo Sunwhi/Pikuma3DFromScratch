@@ -125,9 +125,10 @@ void draw_filled_triangle(int x0, int y0, float z0, float w0, int x1, int y1, fl
 	}
 
 
-	vec2_t a = { x0, y0 };
-	vec2_t b = { x1, y1 };
-	vec2_t c = { x2, y2 };
+	// Create three vector points after we sort the vertices
+	vec4_t point_a = { x0,y0,z0,w0 };
+	vec4_t point_b = { x1,y1,z1,w1 };
+	vec4_t point_c = { x2,y2,z2,w2 };
 
 	///////////////////////////////////////////////////////
 	// Render the upper part of the triangle (flat-bottom)
@@ -151,20 +152,8 @@ void draw_filled_triangle(int x0, int y0, float z0, float w0, int x1, int y1, fl
 
 			for (int x = x_start; x <= x_end; x++)
 			{
-				vec2_t p = { x,y };
-
-				vec3_t weights = barycentric_weights(a, b, c, p);
-				float alpha = weights.x;
-				float beta = weights.y;
-				float gamma = weights.z;
-
-				float interpolated_reciprocal_w = (1 / w0) * alpha + (1 / w1) * beta + (1 / w2) * gamma;
-				interpolated_reciprocal_w = 1.0 - interpolated_reciprocal_w;
-				if (interpolated_reciprocal_w < z_buffer[y * window_width + x])
-				{
-					z_buffer[y * window_width + x] = interpolated_reciprocal_w;
-					draw_pixel(x, y, color);
-				}
+				// Draw our pixel with a solid color
+				draw_triangle_pixel(x, y, color, point_a, point_b, point_c);
 			}
 		}
 	}
@@ -191,7 +180,8 @@ void draw_filled_triangle(int x0, int y0, float z0, float w0, int x1, int y1, fl
 
 			for (int x = x_start; x <= x_end; x++)
 			{
-				draw_texel(x, y, texture, point_a, point_b, point_c, a_uv, b_uv, c_uv);
+				// Draw our pixel with a solid color
+				draw_triangle_pixel(x, y, color, point_a, point_b, point_c);
 			}
 		}
 	}
@@ -239,6 +229,40 @@ vec3_t barycentric_weights(vec2_t a, vec2_t b, vec2_t c, vec2_t p) {
 
 	vec3_t weights = { alpha, beta, gamma };
 	return weights;
+}
+
+///////////////////////////////////////////////////////////////////////////////
+// Function to draw a solid pixel at position x and y using depth interpolation
+///////////////////////////////////////////////////////////////////////////////
+void draw_triangle_pixel(int x, int y, uint32_t color, vec4_t point_a, vec4_t point_b, vec4_t point_c)
+{
+	// Create three vec2 to find the interpolaion
+	vec2_t p = { x,y };
+	vec2_t a = vec2_from_vec4(point_a);
+	vec2_t b = vec2_from_vec4(point_b);
+	vec2_t c = vec2_from_vec4(point_c);
+
+	vec3_t weights = barycentric_weights(a, b, c, p);
+
+	float alpha = weights.x;
+	float beta = weights.y;
+	float gamma = weights.z;
+
+	// Interpolate the value of 1/w for the current pixel
+	float interpolated_reciprocal_w = (1 / point_a.w) * alpha + (1 / point_b.w) * beta + (1 / point_c.w) * gamma;
+
+	// Adjust 1/w so the pixels that are closer to the camera have smaller values
+	interpolated_reciprocal_w = 1.0 - interpolated_reciprocal_w;
+
+	// Only draw the pixel if the depth value is less than the one previously stored in the z-buffer
+	if (interpolated_reciprocal_w < z_buffer[y * window_width + x])
+	{
+		draw_pixel(x, y, color);
+
+		// Update the z-buffer value with the 1/w of this current pixel
+		z_buffer[y * window_width + x] = interpolated_reciprocal_w;
+	}
+
 }
 
 ///////////////////////////////////////////////////////////////////////////////
